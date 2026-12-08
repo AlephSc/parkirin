@@ -1,0 +1,35 @@
+{
+  "name": "parkirin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplikasi parkir tiga peran (Admin, Petugas, Owner) — UKK RPL Paket 2.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "db:self-check": "node db/self-check.mjs",
+    "test": "node --import tsx tests/auth.test.mjs && node --import tsx tests/authorization.test.mjs && node --import tsx tests/crud-admin.test.mjs && node --import tsx tests/transaksi.test.mjs && node --import tsx tests/struk-rekap.test.mjs && node --import tsx tests/log.test.mjs && node --import tsx tests/regression.test.mjs",
+    "check": "node db/self-check.mjs && node --import tsx tests/auth.test.mjs && node --import tsx tests/authorization.test.mjs && node --import tsx tests/crud-admin.test.mjs && node --import tsx tests/transaksi.test.mjs && node --import tsx tests/struk-rekap.test.mjs && node --import tsx tests/log.test.mjs && node --import tsx tests/regression.test.mjs && tsc --noEmit"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.16",
+    "lucide-react": "0.468.0",
+    "next": "16.4.6",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/pg": "8.15.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.6",
+    "tsx": "^4.20.0",
+    "typescript": "5.9.3"
+  }
+}
