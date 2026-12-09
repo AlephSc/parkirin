@@ -145,3 +145,13 @@ proxy.ts              # penjaga sesi/peran per prefiks route
 - Tanpa pembayaran online, reservasi, multi-cabang, gate/kamera, atau tarif progresif.
 - PGlite membutuhkan RAM memadai; PostgreSQL direkomendasikan untuk produksi.
 - Belum ada rate limit login dan uji browser E2E otomatis (lihat rencana di dokumen evaluasi).
+
+## Produksi (Vercel + Neon, auto-sync dari GitHub)
+
+| Paket | URL produksi | Cadangan | Project Vercel | Database |
+|---|---|---|---|---|
+| parkirin | https://parkir.leptopia.web.id | https://parkirin-omega.vercel.app | `parkirin` | Neon PostgreSQL (project `ep-billowing-thunder-awyan0us`) |
+
+- Repo: https://github.com/AlephSc/parkirin dengan project Vercel terhubung lewat Git integration, sehingga **setiap push ke `main` otomatis build & deploy**.
+- Environment variable produksi: `DATABASE_URL` (Neon) dan `AUTH_SECRET` (minimal 32 karakter).
+- DNS: CNAME `parkir` → `cname.vercel-dns.com` pada zona Cloudflare `leptopia.web.id`.
