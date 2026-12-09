@@ -102,6 +102,14 @@ Tidak ada bug terbuka yang menghalangi kriteria terima spec. Batasan yang tersis
 
 ---
 
+### B10 — Folder `.data/` belum ada saat aplikasi dijalankan pada salinan fresh
+
+- **Gejala:** `POST /api/auth/login` mengembalikan **500** dengan `ENOENT: no such file or directory, mkdir '.data\pglite'` saat aplikasi dijalankan pada salinan yang belum pernah dijalankan (folder `.data/` belum ada).
+- **Penyebab:** PGlite hanya membuat folder terakhir pada path yang diberikan; folder induk `.data/` tidak pernah dibuat.
+- **Perbaikan:** folder tujuan PGlite dibuat rekursif (`mkdir(dir, { recursive: true })`) sebelum PGlite diinisialisasi.
+- **Verifikasi:** `/api/auth/login` kembali **200** pada salinan bersih tanpa `.data/`.
+- **Berkas:** `lib/server/db/index.ts`.
+
 ## 3. Bukti pengujian otomatis
 
 Perintah:

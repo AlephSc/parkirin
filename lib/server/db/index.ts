@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Db, DbExecutor, DbQueryResult, DbRow } from "./types";
 
@@ -47,6 +47,9 @@ async function createDatabase(): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   const { createPgliteDatabase } = await import("./pglite");
   const dir = process.env.PGLITE_DIR || path.join(process.cwd(), ".data", "pglite");
+  // PGlite hanya membuat folder terakhir; folder induknya dibuat lebih dulu agar
+  // aplikasi tetap bisa dijalankan pada salinan fresh (belum ada .data/).
+  await mkdir(dir, { recursive: true });
   const client = new PGlite(dir);
   const db = createPgliteDatabase(client);
   await seedIfEmpty(db);
