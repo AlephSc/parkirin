@@ -110,6 +110,15 @@ Tidak ada bug terbuka yang menghalangi kriteria terima spec. Batasan yang tersis
 - **Verifikasi:** `/api/auth/login` kembali **200** pada salinan bersih tanpa `.data/`.
 - **Berkas:** `lib/server/db/index.ts`.
 
+
+### B11 — Domain kustom terpasang di Vercel tetapi tanpa sertifikat TLS (HTTPS gagal)
+
+- **Gejala:** `http://parkir.leptopia.web.id/login` dilayani **200** (aplikasi & routing benar), tetapi `https://parkir.leptopia.web.id/login` gagal *TLS handshake* (`no peer certificate available`, koneksi ditutup tanpa sertifikat) sehingga browser menandai situs sebagai **Not secure**.
+- **Penyebab:** domain kustom ditambahkan ke project Vercel **sebelum** record CNAME di Cloudflare siap dibuat. Vercel memverifikasi kepemilikan zona (`verified: true`) tetapi penerbitan sertifikat tidak diulang otomatis setelah DNS terisi.
+- **Perbaikan:** domain dilepas dan dipasang ulang pada project (`DELETE` → `POST /v9/projects/:id/domains`). Vercel memverifikasi ulang CNAME yang sudah ada dan langsung menerbitkan sertifikat Let's Encrypt; padanan manual: Project → Domains → hapus domain → tambahkan kembali → ambil CNAME Cloudflare dari Recommended Value.
+- **Verifikasi (produksi):** `openssl s_client` → `CN=parkir.leptopia.web.id`, issuer `Let's Encrypt YE1`, berlaku 9 Des 2026 – 9 Mar 2027; `http://` → **308** ke `https://`; `window.isSecureContext = true`; **nol** mixed content (`http://`) pada halaman login; cookie sesi `Secure; HttpOnly; SameSite=lax`.
+- **Berkas:** konfigurasi project Vercel (tanpa perubahan kode aplikasi).
+
 ## 3. Bukti pengujian otomatis
 
 Perintah:
