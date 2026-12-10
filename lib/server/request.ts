@@ -40,7 +40,7 @@ export async function readJson(request: Request): Promise<Record<string, unknown
 
 export function parseId(value: unknown): number {
   const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isSafeInteger(n) || n <= 0) {
+  if (!Number.isSafeInteger(n) || n <= 0 || n > 2_147_483_647) {
     throw new AppError(400, "INVALID_ID", "ID tidak valid.");
   }
   return n;

@@ -127,6 +127,8 @@ export async function updateUser(actor: SessionUser, id: number, input: unknown)
     if (data.password !== undefined) {
       values.push(hashPassword(data.password));
       sets.push(`password = $${values.length}`);
+      // Cabut semua sesi lama saat kata sandi diganti.
+      sets.push("session_version = session_version + 1");
     }
     if (data.role !== undefined) {
       values.push(data.role);

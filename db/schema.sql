@@ -10,8 +10,11 @@ create table if not exists tb_user (
   username      varchar(50)  not null unique,       -- varchar(50)
   password      varchar(100) not null,              -- varchar(100), berisi hash scrypt
   role          text not null check (role in ('admin', 'petugas', 'owner')),
-  status_aktif  boolean not null default true       -- tinyint(1)
+  status_aktif  boolean not null default true,      -- tinyint(1)
+  session_version integer not null default 0        -- dinaikkan untuk mencabut semua sesi
 );
+-- Migrasi idempoten untuk database lama yang belum punya kolom versi sesi.
+alter table tb_user add column if not exists session_version integer not null default 0;
 
 create table if not exists tb_tarif (
   id_tarif         serial primary key,              -- int(11)

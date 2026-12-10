@@ -9,13 +9,15 @@ const MAX_AGE = 60 * 60 * 12; // 12 jam
 const ROLES: Role[] = ["admin", "petugas", "owner"];
 const DEV_SECRET = "parkirin-development-secret-jangan-dipakai-di-produksi-2026";
 
-type Payload = { id: number; exp: number };
+type Payload = { id: number; sv: number; exp: number };
 
 function secret(): string {
   const value = process.env.AUTH_SECRET;
   if (value && value.length >= 32) return value;
-  if (process.env.NODE_ENV !== "production" || process.env.PARKIRIN_ALLOW_DEV_SECRET === "1") return DEV_SECRET;
-  throw new AppError(500, "AUTH_NOT_CONFIGURED", "AUTH_SECRET belum dikonfigurasi di server.");
+  // Dev secret tidak pernah dipakai di produksi, termasuk meski flag diset.
+  if (process.env.NODE_ENV !== "production") return DEV_SECRET;
+  console.error("AUTH_SECRET belum dikonfigurasi atau kurang dari 32 karakter.");
+  throw new AppError(500, "INTERNAL_ERROR", "Terjadi kesalahan pada server.");
 }
 
 function mac(body: string): string {
@@ -35,9 +37,13 @@ export function verifyPassword(password: string, encoded: string): boolean {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export function issueSessionToken(user: SessionUser): string {
+// Hash dummy valid agar verifikasi scrypt tetap berjalan saat user tidak ada,
+// menyamakan waktu respons login dan mencegah enumerasi username.
+const DUMMY_PASSWORD_HASH = hashPassword("placeholder-timing", "00000000deadbeef");
+
+export function issueSessionToken(user: SessionUser, sessionVersion = 0): string {
   const body = Buffer.from(
-    JSON.stringify({ id: user.id, exp: Math.floor(Date.now() / 1000) + MAX_AGE }),
+    JSON.stringify({ id: user.id, sv: sessionVersion, exp: Math.floor(Date.now() / 1000) + MAX_AGE }),
   ).toString("base64url");
   return `${body}.${mac(body)}`;
 }
@@ -52,6 +58,7 @@ export function readSessionToken(token?: string | null): Payload | null {
   try {
     const value = JSON.parse(Buffer.from(body, "base64url").toString()) as Payload;
     if (!Number.isSafeInteger(value.id) || value.id <= 0) return null;
+    if (!Number.isSafeInteger(value.sv) || value.sv < 0) return null;
     if (!Number.isSafeInteger(value.exp) || value.exp <= Math.floor(Date.now() / 1000)) return null;
     return value;
   } catch {
@@ -65,6 +72,7 @@ type UserDbRow = {
   username: string;
   role: Role;
   status_aktif: boolean;
+  session_version: number;
 };
 
 function toSessionUser(row: UserDbRow): SessionUser {
@@ -81,11 +89,12 @@ export async function sessionUserForToken(token?: string | null): Promise<Sessio
   const payload = readSessionToken(token);
   if (!payload) return null;
   const result = await query<UserDbRow>(
-    "select id_user, nama_lengkap, username, role, status_aktif from tb_user where id_user = $1 limit 1",
+    "select id_user, nama_lengkap, username, role, status_aktif, session_version from tb_user where id_user = $1 limit 1",
     [payload.id],
   );
   const row = result.rows[0];
   if (!row || !row.status_aktif || !ROLES.includes(row.role)) return null;
+  if (Number(row.session_version) !== payload.sv) return null;
   return toSessionUser(row);
 }
 
@@ -129,16 +138,15 @@ export type SignInResult = { token: string; user: SessionUser };
 
 export async function signIn(username: string, password: string): Promise<SignInResult> {
   const result = await query<UserDbRow & { password: string }>(
-    "select id_user, nama_lengkap, username, role, status_aktif, password from tb_user where lower(username) = lower($1) limit 1",
+    "select id_user, nama_lengkap, username, role, status_aktif, session_version, password from tb_user where lower(username) = lower($1) limit 1",
     [username],
   );
   const row = result.rows[0];
-  const valid =
-    !!row &&
-    row.status_aktif &&
-    ROLES.includes(row.role) &&
-    typeof row.password === "string" &&
-    verifyPassword(password, row.password);
+  // Selalu jalankan scrypt, termasuk saat user tidak ditemukan, agar waktu
+  // respons tidak membocorkan keberadaan username.
+  const encoded = row && typeof row.password === "string" ? row.password : DUMMY_PASSWORD_HASH;
+  const passwordOk = verifyPassword(password, encoded);
+  const valid = !!row && row.status_aktif && ROLES.includes(row.role) && passwordOk;
 
   if (!row || !valid) {
     throw new AppError(401, "INVALID_CREDENTIALS", "Username atau kata sandi salah.");
@@ -154,7 +162,12 @@ export async function signIn(username: string, password: string): Promise<SignIn
   } catch (error) {
     console.error("Gagal mencatat log login", error);
   }
-  return { token: issueSessionToken(user), user };
+  return { token: issueSessionToken(user, Number(row.session_version)), user };
+}
+
+/** Naikkan versi sesi agar semua token lama milik user tidak berlaku lagi. */
+export async function revokeSessions(userId: number): Promise<void> {
+  await query("update tb_user set session_version = session_version + 1 where id_user = $1", [userId]);
 }
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
